@@ -1,0 +1,116 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:dev.sqlite"
+}
+
+model Session {
+  id                  String    @id
+  shop                String
+  state               String
+  isOnline            Boolean   @default(false)
+  scope               String?
+  expires             DateTime?
+  accessToken         String
+  userId              BigInt?
+  firstName           String?
+  lastName            String?
+  email               String?
+  accountOwner        Boolean   @default(false)
+  locale              String?
+  collaborator        Boolean?  @default(false)
+  emailVerified       Boolean?  @default(false)
+  refreshToken        String?
+  refreshTokenExpires DateTime?
+}
+
+model AddonGroup {
+  id          String  @id @default(cuid())
+  shop        String
+  title       String
+  description String?
+  status      String  @default("ACTIVE")
+  displayType String  @default("CHECKBOX")
+  required    Boolean @default(false)
+  priority    Int     @default(0)
+
+  targetProductId     String?
+  targetProductTitle  String?
+  targetProductHandle String?
+
+  options AddonOption[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([shop])
+  @@index([targetProductId])
+}
+
+model AddonOption {
+  id   String @id @default(cuid())
+  shop String
+
+  groupId String
+  group   AddonGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  productId       String
+  productTitle    String
+  productHandle   String?
+  variantId       String?
+  variantTitle    String?
+  imageUrl        String?
+  price           String?
+  defaultSelected Boolean @default(false)
+  sortOrder       Int     @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([groupId, productId])
+  @@index([shop])
+  @@index([groupId])
+  @@index([productId])
+}
+
+model Bundle {
+  id            String  @id @default(cuid())
+  shop          String
+  title         String
+  description   String?
+  status        String  @default("DRAFT")
+  discountType  String?
+  discountValue String?
+
+  items BundleItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([shop])
+}
+
+model BundleItem {
+  id   String @id @default(cuid())
+  shop String
+
+  bundleId String
+  bundle   Bundle @relation(fields: [bundleId], references: [id], onDelete: Cascade)
+
+  productId    String
+  productTitle String
+  variantId    String?
+  variantTitle String?
+  quantity     Int     @default(1)
+  sortOrder    Int     @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([shop])
+  @@index([bundleId])
+  @@index([productId])
+}

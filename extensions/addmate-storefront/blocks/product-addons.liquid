@@ -1,0 +1,93 @@
+<div
+  id="addmate-product-addons-{{ block.id }}"
+  class="addmate"
+  data-addmate-root
+  data-product-handle="{{ product.handle | escape }}"
+  data-product-id="{{ product.id }}"
+  data-section-id="{{ section.id }}"
+  data-cart-url="{{ routes.cart_url }}"
+  data-cart-add-url="{{ routes.cart_add_url }}"
+  data-money-format="{{ shop.money_format | escape }}"
+>
+  <div class="addmate__loading" data-addmate-loading>
+    Loading product add-ons...
+  </div>
+</div>
+
+<script type="application/json" data-addmate-settings>
+  {
+    "heading": {{ block.settings.heading | json }},
+    "showImages": {{ block.settings.show_images | json }},
+    "showPrices": {{ block.settings.show_prices | json }},
+    "showSelectedTotal": {{ block.settings.show_selected_total | json }},
+    "cartBehavior": {{ block.settings.cart_behavior | json }},
+    "requiredMessage": {{ block.settings.required_message | json }},
+    "loadingMessage": {{ block.settings.loading_message | json }}
+  }
+</script>
+
+{% schema %}
+{
+  "name": "AddMate Product Add-ons",
+  "target": "section",
+  "stylesheet": "addmate.css",
+  "javascript": "addmate.js",
+  "enabled_on": {
+    "templates": ["product"]
+  },
+  "settings": [
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "Heading",
+      "default": "Frequently bought together"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_images",
+      "label": "Show product images",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_prices",
+      "label": "Show prices",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_selected_total",
+      "label": "Show selected add-ons total",
+      "default": true
+    },
+    {
+      "type": "select",
+      "id": "cart_behavior",
+      "label": "After adding to cart",
+      "default": "cart",
+      "options": [
+        {
+          "value": "cart",
+          "label": "Go to cart"
+        },
+        {
+          "value": "stay",
+          "label": "Stay on product page"
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "id": "required_message",
+      "label": "Required selection message",
+      "default": "Please select an option."
+    },
+    {
+      "type": "text",
+      "id": "loading_message",
+      "label": "Adding to cart message",
+      "default": "Adding products..."
+    }
+  ]
+}
+{% endschema %}
