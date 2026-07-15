@@ -20,10 +20,28 @@
     "showImages": {{ block.settings.show_images | json }},
     "showPrices": {{ block.settings.show_prices | json }},
     "showSelectedTotal": {{ block.settings.show_selected_total | json }},
+    "showMainPrice": {{ block.settings.show_main_price | json }},
+    "showPackageTotal": {{ block.settings.show_package_total | json }},
+    "mainPriceLabel": {{ block.settings.main_price_label | json }},
+    "selectedTotalLabel": {{ block.settings.selected_total_label | json }},
+    "packageTotalLabel": {{ block.settings.package_total_label | json }},
     "cartBehavior": {{ block.settings.cart_behavior | json }},
     "requiredMessage": {{ block.settings.required_message | json }},
-    "loadingMessage": {{ block.settings.loading_message | json }}
+    "loadingMessage": {{ block.settings.loading_message | json }},
+    "successMessage": {{ block.settings.success_message | json }},
+    "hideBuyNow": {{ block.settings.hide_buy_now | json }}
   }
+</script>
+
+<script type="application/json" data-addmate-variants>
+  [
+    {% for variant in product.variants %}
+      {
+        "id": {{ variant.id | json }},
+        "priceCents": {{ variant.price | json }}
+      }{% unless forloop.last %},{% endunless %}
+    {% endfor %}
+  ]
 </script>
 
 {% schema %}
@@ -51,7 +69,7 @@
     {
       "type": "checkbox",
       "id": "show_prices",
-      "label": "Show prices",
+      "label": "Show add-on prices",
       "default": true
     },
     {
@@ -59,6 +77,36 @@
       "id": "show_selected_total",
       "label": "Show selected add-ons total",
       "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_main_price",
+      "label": "Show main product price",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_package_total",
+      "label": "Show package total",
+      "default": true
+    },
+    {
+      "type": "text",
+      "id": "main_price_label",
+      "label": "Main product price label",
+      "default": "Main product"
+    },
+    {
+      "type": "text",
+      "id": "selected_total_label",
+      "label": "Selected add-ons label",
+      "default": "Selected add-ons"
+    },
+    {
+      "type": "text",
+      "id": "package_total_label",
+      "label": "Package total label",
+      "default": "Package total"
     },
     {
       "type": "select",
@@ -77,6 +125,13 @@
       ]
     },
     {
+      "type": "checkbox",
+      "id": "hide_buy_now",
+      "label": "Hide Buy it now button",
+      "info": "Recommended so customers cannot bypass selected add-ons.",
+      "default": true
+    },
+    {
       "type": "text",
       "id": "required_message",
       "label": "Required selection message",
@@ -87,6 +142,12 @@
       "id": "loading_message",
       "label": "Adding to cart message",
       "default": "Adding products..."
+    },
+    {
+      "type": "text",
+      "id": "success_message",
+      "label": "Success message",
+      "default": "Added {count} products to cart."
     }
   ]
 }

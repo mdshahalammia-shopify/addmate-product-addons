@@ -223,18 +223,39 @@
 }
 
 .addmate__summary {
+  display: grid;
+  gap: 9px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(18, 18, 18, 0.12);
+}
+
+.addmate__summary-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  margin-top: 18px;
-  padding-top: 14px;
-  border-top: 1px solid rgba(18, 18, 18, 0.12);
+  color: rgba(18, 18, 18, 0.72);
   font-size: 14px;
 }
 
-.addmate__summary strong {
+.addmate__summary-row strong {
+  color: rgb(18, 18, 18);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.addmate__summary-row--total {
+  margin-top: 3px;
+  padding-top: 11px;
+  border-top: 1px dashed rgba(18, 18, 18, 0.2);
+  color: rgb(18, 18, 18);
   font-size: 16px;
+  font-weight: 700;
+}
+
+.addmate__summary-row--total strong {
+  font-size: 19px;
 }
 
 @media screen and (max-width: 749px) {
@@ -256,5 +277,77 @@
 
   .addmate__heading {
     font-size: 18px;
+  }
+}
+
+/* next Cart Engine-v1 css */
+
+.addmate__status {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.addmate__status[data-status-type="loading"] {
+  background: rgba(18, 18, 18, 0.06);
+}
+
+.addmate__status[data-status-type="success"] {
+  background: rgba(0, 128, 96, 0.1);
+  color: rgb(0, 100, 72);
+}
+
+.addmate__status[data-status-type="error"] {
+  background: rgba(180, 35, 24, 0.1);
+  color: rgb(180, 35, 24);
+}
+
+.addmate-group[data-invalid="true"] {
+  padding: 10px;
+  border: 1px solid rgb(180, 35, 24);
+  border-radius: 10px;
+}
+
+
+
+.addmate__status[aria-busy="true"],
+button[aria-busy="true"] {
+  cursor: wait;
+}
+
+button[aria-busy="true"] {
+  opacity: 0.72;
+}
+
+.addmate__status[data-status-type="loading"]::before {
+  content: "";
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  margin-right: 8px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  vertical-align: -2px;
+  animation: addmate-spin 0.7s linear infinite;
+}
+
+.addmate__status[data-status-type="success"]::before {
+  content: "✓";
+  margin-right: 7px;
+  font-weight: 800;
+}
+
+@keyframes addmate-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media screen and (max-width: 749px) {
+  .addmate__summary-row--total strong {
+    font-size: 17px;
   }
 }

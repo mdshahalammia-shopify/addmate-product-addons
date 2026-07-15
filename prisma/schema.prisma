@@ -41,7 +41,8 @@ model AddonGroup {
   targetProductTitle  String?
   targetProductHandle String?
 
-  options AddonOption[]
+  options            AddonOption[]
+  conditionsAsTarget AddonCondition[] @relation("TargetGroupConditions")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -67,6 +68,8 @@ model AddonOption {
   defaultSelected Boolean @default(false)
   sortOrder       Int     @default(0)
 
+  conditionsAsTrigger AddonCondition[] @relation("TriggerOptionConditions")
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -74,6 +77,29 @@ model AddonOption {
   @@index([shop])
   @@index([groupId])
   @@index([productId])
+}
+
+model AddonCondition {
+  id   String @id @default(cuid())
+  shop String
+
+  triggerOptionId String
+  triggerOption   AddonOption @relation("TriggerOptionConditions", fields: [triggerOptionId], references: [id], onDelete: Cascade)
+
+  targetGroupId String
+  targetGroup   AddonGroup @relation("TargetGroupConditions", fields: [targetGroupId], references: [id], onDelete: Cascade)
+
+  action   String  @default("SHOW")
+  enabled  Boolean @default(true)
+  priority Int     @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([triggerOptionId, targetGroupId])
+  @@index([shop])
+  @@index([triggerOptionId])
+  @@index([targetGroupId])
 }
 
 model Bundle {
