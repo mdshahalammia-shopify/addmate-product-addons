@@ -1,6 +1,8 @@
 (() => {
   "use strict";
 
+  const ADDMATE_VERSION = "0.5.0-core";
+
   const SELECTORS = {
     root: "[data-addmate-root]",
     settings: "[data-addmate-settings]",
@@ -12,6 +14,7 @@
     mainPrice: "[data-addmate-main-price]",
     packageTotal: "[data-addmate-package-total]",
     status: "[data-addmate-status]",
+    conditionalHidden: '[data-addmate-conditional-hidden="true"]',
   };
 
   const DEFAULT_SETTINGS = {
@@ -160,7 +163,9 @@
               name="addmate-group-${groupIndex}"
               value="${escapeHtml(option.variantId)}"
               data-addmate-option
-              data-product-id="${escapeHtml(option.productId)}"
+              data-option-id="${escapeHtml(option.id)}"
+              data-option-id="${escapeHtml(option.id)}"
+            data-product-id="${escapeHtml(option.productId)}"
               data-variant-id="${escapeHtml(getNumericId(option.variantId))}"
               data-price="${escapeHtml(option.price || "0")}"
               data-title="${escapeHtml(option.productTitle)}"
@@ -187,7 +192,9 @@
               name="addmate-group-${groupIndex}"
               value="${escapeHtml(option.variantId)}"
               data-addmate-option
-              data-product-id="${escapeHtml(option.productId)}"
+              data-option-id="${escapeHtml(option.id)}"
+              data-option-id="${escapeHtml(option.id)}"
+            data-product-id="${escapeHtml(option.productId)}"
               data-variant-id="${escapeHtml(getNumericId(option.variantId))}"
               data-price="${escapeHtml(option.price || "0")}"
               data-title="${escapeHtml(option.productTitle)}"
@@ -209,6 +216,7 @@
         (option) => `
           <option
             value="${escapeHtml(option.variantId)}"
+            data-option-id="${escapeHtml(option.id)}"
             data-product-id="${escapeHtml(option.productId)}"
             data-variant-id="${escapeHtml(getNumericId(option.variantId))}"
             data-price="${escapeHtml(option.price || "0")}"
@@ -272,6 +280,7 @@
       <fieldset
         class="addmate-group"
         data-addmate-group
+        data-group-id="${escapeHtml(group.id)}"
         data-display-type="${escapeHtml(displayType)}"
         data-required="${group.required ? "true" : "false"}"
         data-group-title="${escapeHtml(group.title)}"
@@ -315,6 +324,9 @@
     root
       .querySelectorAll(`${SELECTORS.option}:checked`)
       .forEach((input) => {
+        const group = input.closest(SELECTORS.group);
+        if (!group || group.hidden || group.dataset.addmateConditionalHidden === "true") return;
+
         const variantId = Number(input.dataset.variantId);
 
         if (!Number.isSafeInteger(variantId) || variantId <= 0) return;
@@ -329,6 +341,9 @@
       });
 
     root.querySelectorAll(SELECTORS.select).forEach((select) => {
+      const group = select.closest(SELECTORS.group);
+      if (!group || group.hidden || group.dataset.addmateConditionalHidden === "true") return;
+
       const selectedOption = select.options[select.selectedIndex];
 
       if (!selectedOption?.value) return;
@@ -483,6 +498,7 @@
     root.querySelectorAll(SELECTORS.group).forEach((group) => {
       clearGroupError(group);
 
+      if (group.hidden || group.dataset.addmateConditionalHidden === "true") return;
       if (group.dataset.required !== "true") return;
 
       const displayType = String(
@@ -532,6 +548,139 @@
     }
 
     return true;
+  }
+
+
+  function getConditions(root) {
+    const state = blockStates.get(root);
+    return Array.isArray(state?.conditions) ? state.conditions : [];
+  }
+
+  function getSelectedOptionIds(root) {
+    const selected = new Set();
+
+    root.querySelectorAll(`${SELECTORS.option}:checked`).forEach((input) => {
+      const group = input.closest(SELECTORS.group);
+      if (!group || group.hidden || group.dataset.addmateConditionalHidden === "true") return;
+
+      const optionId = String(input.dataset.optionId || "").trim();
+      if (optionId) selected.add(optionId);
+    });
+
+    root.querySelectorAll(SELECTORS.select).forEach((select) => {
+      const group = select.closest(SELECTORS.group);
+      if (!group || group.hidden || group.dataset.addmateConditionalHidden === "true") return;
+
+      const option = select.options[select.selectedIndex];
+      const optionId = String(option?.dataset?.optionId || "").trim();
+      if (select.value && optionId) selected.add(optionId);
+    });
+
+    return selected;
+  }
+
+  function clearGroupSelections(group) {
+    let changed = false;
+
+    group.querySelectorAll(`${SELECTORS.option}:checked`).forEach((input) => {
+      input.checked = false;
+      changed = true;
+    });
+
+    group.querySelectorAll(SELECTORS.select).forEach((select) => {
+      if (select.value) {
+        select.value = "";
+        changed = true;
+      }
+    });
+
+    clearGroupError(group);
+    return changed;
+  }
+
+  function setConditionalVisibility(group, visible) {
+    const shouldHide = !visible;
+    const wasHidden = group.dataset.addmateConditionalHidden === "true";
+    let selectionChanged = false;
+
+    group.dataset.addmateConditionalHidden = shouldHide ? "true" : "false";
+    group.hidden = shouldHide;
+    group.setAttribute("aria-hidden", shouldHide ? "true" : "false");
+
+    group.querySelectorAll("input, select, button, textarea").forEach((control) => {
+      if (shouldHide) {
+        if (!control.hasAttribute("data-addmate-was-disabled")) {
+          control.dataset.addmateWasDisabled = control.disabled ? "true" : "false";
+        }
+        control.disabled = true;
+      } else {
+        const wasDisabled = control.dataset.addmateWasDisabled === "true";
+        control.disabled = wasDisabled;
+        delete control.dataset.addmateWasDisabled;
+      }
+    });
+
+    if (shouldHide && !wasHidden) {
+      selectionChanged = clearGroupSelections(group);
+    }
+
+    return selectionChanged;
+  }
+
+  function evaluateConditions(root) {
+    const conditions = getConditions(root)
+      .filter((condition) => condition && condition.enabled !== false)
+      .sort((a, b) => Number(a.priority || 0) - Number(b.priority || 0));
+
+    const groups = Array.from(root.querySelectorAll(SELECTORS.group));
+    const rulesByTarget = new Map();
+
+    conditions.forEach((condition) => {
+      const targetGroupId = String(condition.targetGroupId || "").trim();
+      const triggerOptionId = String(condition.triggerOptionId || "").trim();
+      if (!targetGroupId || !triggerOptionId) return;
+
+      if (!rulesByTarget.has(targetGroupId)) rulesByTarget.set(targetGroupId, []);
+      rulesByTarget.get(targetGroupId).push({
+        ...condition,
+        action: String(condition.action || "SHOW").toUpperCase() === "HIDE" ? "HIDE" : "SHOW",
+        targetGroupId,
+        triggerOptionId,
+      });
+    });
+
+    let anySelectionChanged = false;
+    const maxPasses = Math.max(groups.length + 2, 4);
+
+    for (let pass = 0; pass < maxPasses; pass += 1) {
+      const selectedOptionIds = getSelectedOptionIds(root);
+      let visibilityChanged = false;
+
+      groups.forEach((group) => {
+        const groupId = String(group.dataset.groupId || "").trim();
+        const rules = rulesByTarget.get(groupId) || [];
+        let visible = true;
+
+        if (rules.length > 0) {
+          const showRules = rules.filter((rule) => rule.action === "SHOW");
+          const hideRules = rules.filter((rule) => rule.action === "HIDE");
+          const anyShowMatched = showRules.some((rule) => selectedOptionIds.has(rule.triggerOptionId));
+          const anyHideMatched = hideRules.some((rule) => selectedOptionIds.has(rule.triggerOptionId));
+
+          visible = showRules.length > 0 ? anyShowMatched : true;
+          if (anyHideMatched) visible = false;
+        }
+
+        const currentlyVisible = !group.hidden && group.dataset.addmateConditionalHidden !== "true";
+        if (currentlyVisible !== visible) visibilityChanged = true;
+        if (setConditionalVisibility(group, visible)) anySelectionChanged = true;
+      });
+
+      if (!visibilityChanged) break;
+    }
+
+    updatePriceSummary(root);
+    return anySelectionChanged;
   }
 
 function findProductForm(root) {
@@ -913,10 +1062,12 @@ function findProductForm(root) {
       }
 
       setStatus(root, "");
+      evaluateConditions(root);
       updatePriceSummary(root);
     };
 
     root.addEventListener("change", changeHandler);
+    evaluateConditions(root);
     updatePriceSummary(root);
 
     return {
@@ -1126,6 +1277,8 @@ function findProductForm(root) {
       selectionBinding: null,
       formBinding: null,
       variantPrices: null,
+      groups: [],
+      conditions: [],
     });
 
     if (!productHandle) {
@@ -1135,6 +1288,14 @@ function findProductForm(root) {
 
     try {
       const result = await fetchGroups(productHandle);
+
+      const state = blockStates.get(root);
+      if (state) {
+        state.groups = Array.isArray(result.groups) ? result.groups : [];
+        state.conditions = Array.isArray(result.conditions)
+          ? result.conditions
+          : state.groups.flatMap((group) => Array.isArray(group.conditions) ? group.conditions : []);
+      }
 
       if (
         !result.success ||

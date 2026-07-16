@@ -30,13 +30,30 @@ function formatOption(option) {
   };
 }
 
+function formatCondition(condition) {
+  return {
+    id: condition.id,
+    triggerOptionId: condition.triggerOptionId,
+    targetGroupId: condition.targetGroupId,
+    action:
+      condition.action === "HIDE"
+        ? "HIDE"
+        : "SHOW",
+    enabled: Boolean(condition.enabled),
+    priority: condition.priority,
+  };
+}
+
 export async function loader({ request }) {
   try {
     await authenticate.public.appProxy(request);
 
     const url = new URL(request.url);
 
-    const shop = cleanString(url.searchParams.get("shop"));
+    const shop = cleanString(
+      url.searchParams.get("shop"),
+    );
+
     const productHandle = normalizeHandle(
       url.searchParams.get("handle"),
     );
@@ -48,6 +65,7 @@ export async function loader({ request }) {
           message: "Shop domain is missing.",
           productHandle: "",
           groups: [],
+          conditions: [],
         },
         {
           status: 400,
@@ -63,6 +81,7 @@ export async function loader({ request }) {
           message: "Product handle is missing.",
           productHandle: "",
           groups: [],
+          conditions: [],
         },
         {
           status: 400,
@@ -120,6 +139,31 @@ export async function loader({ request }) {
             sortOrder: true,
           },
         },
+
+        conditionsAsTarget: {
+          where: {
+            shop,
+            enabled: true,
+          },
+
+          orderBy: [
+            {
+              priority: "asc",
+            },
+            {
+              createdAt: "asc",
+            },
+          ],
+
+          select: {
+            id: true,
+            triggerOptionId: true,
+            targetGroupId: true,
+            action: true,
+            enabled: true,
+            priority: true,
+          },
+        },
       },
     });
 
@@ -132,73 +176,139 @@ export async function loader({ request }) {
         const seenProductIds = new Set();
         const seenVariantIds = new Set();
 
-        const filteredOptions = group.options.filter((option) => {
-          const optionHandle = normalizeHandle(
-            option.productHandle,
-          );
+        const filteredOptions = group.options.filter(
+          (option) => {
+            const optionHandle = normalizeHandle(
+              option.productHandle,
+            );
 
-          const isTargetProductByHandle =
-            targetHandle &&
-            optionHandle &&
-            optionHandle === targetHandle;
+            const isTargetProductByHandle =
+              Boolean(targetHandle) &&
+              Boolean(optionHandle) &&
+              optionHandle === targetHandle;
 
-          const isTargetProductById =
-            group.targetProductId &&
-            option.productId === group.targetProductId;
+            const isTargetProductById =
+              Boolean(group.targetProductId) &&
+              option.productId ===
+                group.targetProductId;
 
-          if (
-            isTargetProductByHandle ||
-            isTargetProductById
-          ) {
-            return false;
-          }
+            if (
+              isTargetProductByHandle ||
+              isTargetProductById
+            ) {
+              return false;
+            }
 
-          const productKey = cleanString(option.productId);
-          const variantKey = cleanString(option.variantId);
+            const productKey = cleanString(
+              option.productId,
+            );
 
-          if (
-            variantKey &&
-            seenVariantIds.has(variantKey)
-          ) {
-            return false;
-          }
+            const variantKey = cleanString(
+              option.variantId,
+            );
 
-          if (
-            !variantKey &&
-            productKey &&
-            seenProductIds.has(productKey)
-          ) {
-            return false;
-          }
+            if (
+              variantKey &&
+              seenVariantIds.has(variantKey)
+            ) {
+              return false;
+            }
 
-          if (variantKey) {
-            seenVariantIds.add(variantKey);
-          }
+            if (
+              !variantKey &&
+              productKey &&
+              seenProductIds.has(productKey)
+            ) {
+              return false;
+            }
 
-          if (productKey) {
-            seenProductIds.add(productKey);
-          }
+            if (variantKey) {
+              seenVariantIds.add(variantKey);
+            }
 
-          return true;
-        });
+            if (productKey) {
+              seenProductIds.add(productKey);
+            }
+
+            return true;
+          },
+        );
 
         return {
           id: group.id,
           title: group.title,
           description: group.description || "",
-          displayType: group.displayType || "CHECKBOX",
+          displayType:
+            group.displayType || "CHECKBOX",
           required: Boolean(group.required),
           priority: group.priority,
-          options: filteredOptions.map(formatOption),
+
+          options: filteredOptions.map(
+            formatOption,
+          ),
+
+          conditions:
+            group.conditionsAsTarget.map(
+              formatCondition,
+            ),
         };
       })
       .filter((group) => group.options.length > 0);
+
+    const visibleGroupIds = new Set(
+      formattedGroups.map((group) => group.id),
+    );
+
+    const visibleOptionIds = new Set(
+      formattedGroups.flatMap((group) =>
+        group.options.map((option) => option.id),
+      ),
+    );
+
+    /**
+     * Only expose conditions whose target group and
+     * trigger option both exist in the current payload.
+     */
+    const formattedConditions = formattedGroups
+      .flatMap((group) => group.conditions)
+      .filter((condition) => {
+        return (
+          visibleGroupIds.has(
+            condition.targetGroupId,
+          ) &&
+          visibleOptionIds.has(
+            condition.triggerOptionId,
+          )
+        );
+      });
+
+    /**
+     * Keep each group's condition list consistent with
+     * the final validated top-level condition list.
+     */
+    const validConditionIds = new Set(
+      formattedConditions.map(
+        (condition) => condition.id,
+      ),
+    );
+
+    const finalGroups = formattedGroups.map(
+      (group) => ({
+        ...group,
+
+        conditions: group.conditions.filter(
+          (condition) =>
+            validConditionIds.has(condition.id),
+        ),
+      }),
+    );
 
     return data(
       {
         success: true,
         productHandle,
-        groups: formattedGroups,
+        groups: finalGroups,
+        conditions: formattedConditions,
       },
       {
         status: 200,
@@ -211,9 +321,11 @@ export async function loader({ request }) {
     return data(
       {
         success: false,
-        message: "Unable to load product add-ons.",
+        message:
+          "Unable to load product add-ons.",
         productHandle: "",
         groups: [],
+        conditions: [],
       },
       {
         status: 500,
